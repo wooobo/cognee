@@ -113,7 +113,7 @@ services:
     container_name: frontend
     restart: always
     environment:
-      - NEXT_PUBLIC_BACKEND_API_URL=${NEXT_PUBLIC_BACKEND_API_URL:-http://localhost:8000}
+      - NEXT_PUBLIC_LOCAL_API_URL=${NEXT_PUBLIC_LOCAL_API_URL:-http://localhost:8000}
       - NEXT_PUBLIC_IS_CLOUD_ENVIRONMENT=false
     profiles:
         - ui
