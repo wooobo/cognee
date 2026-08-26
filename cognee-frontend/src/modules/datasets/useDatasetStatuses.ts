@@ -6,7 +6,7 @@ import type { DatasetProcessingStatus } from "./pollDatasetStatus";
 
 // Tenant-scoped so switching workspaces doesn't show a stale cache, and so
 // upload/poll flows elsewhere can invalidate exactly this tenant's entry.
-export function datasetStatusQueryKey(tenantId?: string): QueryKey {
+export function datasetStatusQueryKey(tenantId?: string | null): QueryKey {
   return ["dataset-statuses", tenantId ?? null];
 }
 
