@@ -7,6 +7,26 @@ import { tokens } from "@/ui/theme/tokens";
 
 const localApiUrl = process.env.NEXT_PUBLIC_LOCAL_API_URL || "http://localhost:8000";
 
+const DEFAULT_TENANT_NAME = "Personal workspace";
+
+/**
+ * Resolve the display name of the user's tenant. Falls back to the default
+ * name whenever the lookup fails — the name is cosmetic, and a failure here
+ * must not block sign-in.
+ */
+async function fetchTenantName(tenantId: string): Promise<string> {
+  try {
+    const response = await global.fetch(`${localApiUrl}/api/v1/permissions/tenants/me`, {
+      credentials: "include",
+    });
+    if (!response.ok) return DEFAULT_TENANT_NAME;
+    const tenants: Array<{ id: string; name: string }> = await response.json();
+    return tenants.find((tenant) => tenant.id === tenantId)?.name ?? DEFAULT_TENANT_NAME;
+  } catch {
+    return DEFAULT_TENANT_NAME;
+  }
+}
+
 export function LocalProvider({ children }: { children: React.ReactNode }) {
   const [tenant, setTenant] = useState<Tenant | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
@@ -38,10 +58,17 @@ export function LocalProvider({ children }: { children: React.ReactNode }) {
           throw new Error(`Local backend returned ${meResponse.status}: ${meResponse.statusText}`);
         }
 
+        // Authenticated — carry the real tenant id. Sharing a brain with the
+        // workspace posts it as a principal id, so a placeholder would be
+        // rejected as an invalid UUID; null correctly means "no workspace to
+        // share with" and those call sites skip the grant.
+        const me: { tenant_id?: string | null } = await meResponse.json();
+        const tenantId = me?.tenant_id ?? null;
+        const tenantName = tenantId ? await fetchTenantName(tenantId) : DEFAULT_TENANT_NAME;
+
         if (cancelled) return;
 
-        // Authenticated — set up the local instance
-        setTenant({ tenant_id: "local", tenant_name: "local" });
+        setTenant({ tenant_id: tenantId, tenant_name: tenantName });
       } catch (err) {
         if (cancelled) return;
 
