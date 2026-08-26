@@ -301,7 +301,7 @@ export function AgentActivityTerminal({
   type TermEvent =
     | { kind: "run"; r: PipelineRun; ts: number }
     | { kind: "session"; s: import("@/modules/sessions/getSessions").SessionRow; agent: typeof agents[number] | null; ts: number }
-    | { kind: "agentQuery"; sessionId: string; label: string; question: string; answer: string | null; ts: number; source: "recall" | "remember" }
+    | { kind: "agentQuery"; sessionId: string; userId: string; label: string; question: string; answer: string | null; ts: number; source: "recall" | "remember" }
     | { kind: "userQuery"; id: number; query: string; results: DatasetResult[] | null; searching: boolean; error?: boolean; errorMessage?: string; ts: number };
 
   const allEvents: TermEvent[] = [];
@@ -335,13 +335,17 @@ export function AgentActivityTerminal({
       if (userQueries.some(uq => uq.query === qa.question && Math.abs(qaTs - uq.ts) < 5 * 60_000)) continue;
       // Dedupe per source so a recall and a remember with the same question both render
       // (the whole point of the source label) — only collapse within the same source.
-      const dedupeKey = `${s.session_id}|${qa.source}|${qa.question}`;
+      // Scoped by user too: the default session id is `default_session_<dataset>`,
+      // so two users querying one shared brain share it, and collapsing across
+      // them would drop one user's line as a duplicate of the other's.
+      const dedupeKey = `${s.user_id}|${s.session_id}|${qa.source}|${qa.question}`;
       const prevTs = lastQATime.get(dedupeKey);
       if (prevTs !== undefined && Math.abs(qaTs - prevTs) < 120_000) continue;
       lastQATime.set(dedupeKey, qaTs);
       allEvents.push({
         kind: "agentQuery",
         sessionId: s.session_id,
+        userId: s.user_id,
         label,
         question: qa.question,
         answer: qa.answer,
@@ -406,7 +410,7 @@ export function AgentActivityTerminal({
     if (ev.kind === "userQuery") {
       if (!ev.searching) lastExpandableKey = `uq-${ev.id}`;
     } else if (ev.kind === "agentQuery") {
-      lastExpandableKey = `aq-${ev.sessionId}-${ev.ts}-${ev.question.slice(0, 24)}`;
+      lastExpandableKey = `aq-${ev.userId}-${ev.sessionId}-${ev.ts}-${ev.question.slice(0, 24)}`;
     }
   }
 
@@ -834,7 +838,7 @@ export function AgentActivityTerminal({
                 const statusLabel = isRunning ? "active" : isFailed ? "errored" : "idle";
                 const statusColor = isFailed ? "#F38BA8" : isRunning ? "#A6E3A1" : "#585B70";
                 return (
-                  <div key={`session-${s.session_id}`} style={{ display: "flex", alignItems: "center", gap: 8, margin: "8px 0 12px", fontSize: 11, whiteSpace: "nowrap" }}>
+                  <div key={`session-${s.user_id}-${s.session_id}`} style={{ display: "flex", alignItems: "center", gap: 8, margin: "8px 0 12px", fontSize: 11, whiteSpace: "nowrap" }}>
                     <ActorDot name={actorName} live={isRunning} />
                     <span style={{ color: "#6C7086", flexShrink: 0 }}>{actorName}</span>
                     <span style={{ color: statusColor, flexShrink: 0 }}>{statusLabel}</span>
@@ -850,7 +854,7 @@ export function AgentActivityTerminal({
               // Normalize agentQuery + userQuery into one card shape so the
               // you-vs-agent distinction is purely the actor, never the layout.
               const isUser = ev.kind === "userQuery";
-              const key = ev.kind === "userQuery" ? `uq-${ev.id}` : `aq-${ev.sessionId}-${ev.ts}-${ev.question.slice(0, 24)}`;
+              const key = ev.kind === "userQuery" ? `uq-${ev.id}` : `aq-${ev.userId}-${ev.sessionId}-${ev.ts}-${ev.question.slice(0, 24)}`;
               const actor = ev.kind === "userQuery" ? "You" : ev.label;
               const query = ev.kind === "userQuery" ? ev.query : ev.question;
               const ts = ev.ts;
