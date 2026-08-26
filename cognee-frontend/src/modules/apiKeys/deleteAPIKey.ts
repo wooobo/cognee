@@ -1,6 +1,13 @@
+import localFetch from "../instances/localFetch";
+
 /**
- * Open-source stub — API key deletion not available in local mode.
+ * Revoke one of the signed-in user's API keys on the local backend.
  */
-export default async function deleteApiKey(_keyId: string): Promise<void> {
-  console.warn("API key management requires Cognee Cloud.");
+export default async function deleteApiKey(keyId: string): Promise<void> {
+  const response = await localFetch(`/v1/auth/api-keys/${encodeURIComponent(keyId)}`, {
+    method: "DELETE",
+  });
+  if (!response.ok) {
+    throw new Error(`Failed to revoke API key (${response.status})`);
+  }
 }
