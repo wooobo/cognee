@@ -439,6 +439,10 @@ export default function SessionsPage() {
   const [loading, setLoading] = useState(true);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Session ids are not unique on their own: the default id is
+  // `default_session_<dataset_id>`, so every user querying one shared brain
+  // gets the same one. Rows are identified — and highlighted — by owner+id.
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [detail, setDetail] = useState<SessionDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -475,9 +479,10 @@ export default function SessionsPage() {
     setRefreshing(false);
   }, [cogniInstance, range, selectedId]);
 
-  const selectSession = useCallback(async (id: string) => {
+  const selectSession = useCallback(async (id: string, rowKey: string) => {
     if (!cogniInstance) return;
     setSelectedId(id);
+    setSelectedKey(rowKey);
     setDetail(null);
     setDetailLoading(true);
     const d = await getSessionDetail(cogniInstance, id);
@@ -582,9 +587,10 @@ export default function SessionsPage() {
             </div>
             <div style={{ flex: 1, overflowY: "auto" }}>
               {sessions.map((s, i) => {
-                const active = s.session_id === selectedId;
+                const rowKey = `${s.user_id}::${s.session_id}`;
+                const active = rowKey === selectedKey;
                 return (
-                  <div key={s.session_id} onClick={() => selectSession(s.session_id)}
+                  <div key={rowKey} onClick={() => selectSession(s.session_id, rowKey)}
                     style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 14px", borderBottom: i < sessions.length - 1 ? "1px solid rgba(255,255,255,0.07)" : "none", cursor: "pointer", background: active ? "rgba(188,155,255,0.20)" : "transparent", borderLeft: active ? `2px solid ${ACCENT}` : "2px solid transparent" }}
                     onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = "rgba(255,255,255,0.06)"; }}
                     onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = "transparent"; }}
